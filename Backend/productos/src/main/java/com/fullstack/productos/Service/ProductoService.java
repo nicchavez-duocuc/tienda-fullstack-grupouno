@@ -54,6 +54,15 @@ public class ProductoService {
                 return Optional.empty(); // código repetido
             }
 
+            // Estado por defecto: la columna es NOT NULL. Si el cliente no lo
+            // envía (o lo envía vacío), lo completamos acá para que el INSERT
+            // nunca falle con "Column 'estado' cannot be null".
+            if (producto.getEstado() == null || producto.getEstado().isBlank()) {
+                producto.setEstado("DISPONIBLE");
+            } else {
+                producto.setEstado(producto.getEstado().trim().toUpperCase());
+            }
+
             // La FK de categoria debe apuntar a una categoría que ya existe
             producto.setCategoria(resolverCategoria(producto.getCategoria()));
 
@@ -63,7 +72,8 @@ public class ProductoService {
             throw e;
         } catch (Exception e) {
             System.err.println("Error inesperado al guardar el producto: " + e.getMessage());
-            throw new RuntimeException("Error inesperado en el servidor");
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "No se pudo guardar el producto. Revisa los datos e inténtalo de nuevo.");
         }
     }
 

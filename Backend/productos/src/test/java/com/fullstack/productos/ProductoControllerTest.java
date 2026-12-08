@@ -55,6 +55,24 @@ class ProductoControllerTest extends BaseIntegracionTest {
     }
 
     @Test
+    void crearProductoSinEstadoUsaElValorPorDefecto() throws Exception {
+        // El panel admin no envía "estado". Sin la corrección, Jackson lo dejaba
+        // en null y el INSERT fallaba con 500 (Column 'estado' cannot be null).
+        String jsonSinEstado = """
+                {"codigo":"P102","nombre":"Producto del panel admin","precio":15000,"stock":4,
+                 "imagen":"img.png","descripcion":"prueba",
+                 "categoria":{"nombre":"Teclados"}}
+                """;
+
+        mockMvc.perform(post("/api/v1/productos")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonSinEstado))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("DISPONIBLE"));
+    }
+
+    @Test
     void crearProductoConCodigoRepetidoDevuelve409() throws Exception {
         crearProducto("P100", 15000, 4, categoria, 1);
 
