@@ -117,21 +117,27 @@ class ProductoControllerTest extends BaseIntegracionTest {
     }
 
     @Test
-    void cambiarEstadoSoloLoPuedeHacerElVendedorDelProducto() throws Exception {
-        crearProducto("P100", 15000, 4, categoria, 7);
+    void vendedorNoPuedeModificarProductosSoloAdmin() throws Exception {
+        crearUsuario("vendedor@test.com", "VENDEDOR", "Clave123.");
+        String tokenVendedor = token("vendedor@test.com", "Clave123.");
 
-        mockMvc.perform(put("/api/v1/productos/P100/estado")
-                        .header("Authorization", "Bearer " + tokenAdmin)
-                        .param("idVendedor", "99")
-                        .param("estado", "AGOTADO"))
+        // Feedback 2.2: el vendedor consulta, no modifica.
+        mockMvc.perform(post("/api/v1/productos")
+                        .header("Authorization", "Bearer " + tokenVendedor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productoJson("P200", "No permitido", "Teclados")))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(put("/api/v1/productos/P100/estado")
-                        .header("Authorization", "Bearer " + tokenAdmin)
-                        .param("idVendedor", "7")
-                        .param("estado", "AGOTADO"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.estado").value("AGOTADO"));
+        crearProducto("P100", 15000, 4, categoria, 1);
+        mockMvc.perform(put("/api/v1/productos/P100")
+                        .header("Authorization", "Bearer " + tokenVendedor)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(productoJson("P100", "Cambio no permitido", "Teclados")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/v1/productos/P100")
+                        .header("Authorization", "Bearer " + tokenVendedor))
+                .andExpect(status().isForbidden());
     }
 
     @Test

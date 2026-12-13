@@ -1,0 +1,7 @@
+com\fullstack\productos\AuthControllerTest.class
+com\fullstack\productos\BaseIntegracionTest.class
+com\fullstack\productos\ProductoControllerTest.class
+com\fullstack\productos\JwtServicioTest.class
+com\fullstack\productos\ProductosApplicationTests.class
+com\fullstack\productos\SeguridadTest.class
+com\fullstack\productos\CarritoIntegracionTest.class

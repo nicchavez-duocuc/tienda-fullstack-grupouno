@@ -74,11 +74,10 @@ public class SeguridadConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/productos/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/categorias/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/resenas/**").permitAll()
-                // Cambiar estado del producto: ADMIN o VENDEDOR
-                .requestMatchers(HttpMethod.PUT, "/api/v1/productos/*/estado").hasAnyRole("ADMIN", "VENDEDOR")
-                // Manejo de productos y categorías: solo ADMIN
-                .requestMatchers(HttpMethod.POST, "/api/v1/productos/**").hasAnyRole("ADMIN" , "VENDEDOR")
-                .requestMatchers(HttpMethod.PUT, "/api/v1/productos/**").hasAnyRole("ADMIN" , "VENDEDOR")
+                                // Manejo de productos y categor?as: solo ADMIN (feedback 2.2).
+                // El VENDEDOR solo puede CONSULTAR productos (GET p?blico arriba).
+                .requestMatchers(HttpMethod.POST, "/api/v1/productos/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/productos/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/productos/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/categorias/**").hasRole("ADMIN")
                 // El usuario puede actualizar SU PROPIO perfil (apodo, avatar, clave)
@@ -91,7 +90,8 @@ public class SeguridadConfig {
                 // Carrito (y finalizar compra): ADMIN o COMPRADOR
                 .requestMatchers("/api/v1/carrito/**").hasAnyRole("ADMIN", "COMPRADOR")
                 // Pedidos y sus detalles: ADMIN o VENDEDOR (solo lectura)
-                .requestMatchers("/api/v1/pedidos/**").hasAnyRole("ADMIN", "VENDEDOR")
+                .requestMatchers(HttpMethod.GET, "/api/v1/pedidos/**").hasAnyRole("ADMIN", "VENDEDOR")
+                .requestMatchers("/api/v1/pedidos/**").hasRole("ADMIN")
                 // Cualquier otra ruta necesita sesión
                 .anyRequest().authenticated()
             )

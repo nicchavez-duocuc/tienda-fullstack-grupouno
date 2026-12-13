@@ -27,23 +27,6 @@ public class ProductoService {
         return productoRepository.listarConCategoria();
     }
 
-    // Lista los productos publicados por un vendedor específico
-    public List<Producto> listarPorVendedor(Integer idVendedor) {
-        return productoRepository.findByIdVendedorConCategoria(idVendedor);
-    }
-
-    // Cambia el estado de un producto verificando que pertenezca al vendedor
-    public Producto cambiarEstadoProducto(String codigo, Integer idVendedor, String nuevoEstado) {
-        Producto producto = productoRepository.findByCodigo(codigo)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado"));
-
-        if (producto.getIdVendedor() == null || !producto.getIdVendedor().equals(idVendedor)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso para modificar este producto");
-        }
-
-        producto.setEstado(nuevoEstado);
-        return productoRepository.save(producto);
-    }
 
     // Guardar (ADMIN o VENDEDOR). La categoría llega con su nombre (o id) desde el panel
     public Optional<Producto> guardarProducto(Producto producto) {
