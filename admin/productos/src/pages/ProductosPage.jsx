@@ -1,7 +1,7 @@
 // admin/productos/src/pages/ProductosPage.jsx
 // CRUD de productos contra el backend de Spring Boot:
 //   GET    /api/v1/productos        (lista con categoria)
-//   POST   /api/v1/productos        -> {codigo, nombre, precio, stock, imagen, descripcion, categoria:{nombre}}
+//   POST   /api/v1/productos        -> {codigo, nombre, precio, stock, imagen, descripcion, categoria:{nombre}, idVendedor}
 //   PUT    /api/v1/productos/{codigo}
 //   DELETE /api/v1/productos/{codigo}
 // Solo ADMIN tiene permiso.
@@ -16,12 +16,14 @@ const FORMULARIO_VACIO = {
     precio: "",
     stock: "",
     imagen: "",
-    descripcion: ""
+    descripcion: "",
+    idVendedor: ""
 };
 
 export default function ProductosPage() {
     const [catalogo, setCatalogo] = useState([]);
     const [categorias, setCategorias] = useState([]);
+    const [vendedores, setVendedores] = useState([]);
     const [filtro, setFiltro] = useState("");
     const [modalAbierto, setModalAbierto] = useState(false);
     const [editCodigo, setEditCodigo] = useState(null);
@@ -30,15 +32,15 @@ export default function ProductosPage() {
 
     async function cargarDatos() {
         try {
-            // Productos del inventario y el listado de categorias ya creadas
-            // (GET /api/v1/categorias): de aca sale el selector del formulario,
-            // para no tener que escribir el nombre de la categoria a mano.
-            const [lista, listaCategorias] = await Promise.all([
+            // Productos, categor?as y usuarios (para poder asignar un vendedor).
+            const [lista, listaCategorias, listaUsuarios] = await Promise.all([
                 pedir("/productos"),
-                pedir("/categorias")
+                pedir("/categorias"),
+                pedir("/usuarios")
             ]);
             setCatalogo(lista || []);
             setCategorias(listaCategorias || []);
+            setVendedores((listaUsuarios || []).filter((u) => u.rol === "VENDEDOR"));
             setError("");
         } catch (e) {
             if (e instanceof ErrorSesion) {
@@ -57,13 +59,14 @@ export default function ProductosPage() {
     const filtrados = useMemo(() => {
         const texto = filtro.toLowerCase();
         return catalogo.filter(
-            (p) => p.nombre.toLowerCase().includes(texto) || p.codigo.toLowerCase().includes(texto)
+            (p) =>
+                (p.nombre || "").toLowerCase().includes(texto) ||
+                (p.codigo || "").toLowerCase().includes(texto)
         );
     }, [catalogo, filtro]);
 
-    // Opciones del selector de categorias. Si se edita un producto cuya
-    // categoria ya no aparece en el listado (la borraron del panel de
-    // categorias), se agrega igual para que no se pierda al guardar.
+    // Opciones del selector de categor?as. Si se edita un producto cuya
+    // categor?a ya no aparece en el listado, se agrega igual para no perderla.
     const opcionesCategoria = useMemo(() => {
         const nombres = categorias
             .map((c) => (typeof c === "string" ? c : c.nombre))
@@ -74,6 +77,13 @@ export default function ProductosPage() {
         }
         return nombres;
     }, [categorias, formulario.categoria]);
+
+    function nombreVendedor(idVendedor) {
+        if (idVendedor === null || idVendedor === undefined || idVendedor === "") return "Sin asignar";
+        const vendedor = vendedores.find((v) => String(v.id) === String(idVendedor));
+        if (!vendedor) return `ID ${idVendedor}`;
+        return vendedor.nombre ? `${vendedor.nombre} (${vendedor.correo})` : vendedor.correo;
+    }
 
     function cambiarCampo(campo, valor) {
         setFormulario((anterior) => ({ ...anterior, [campo]: valor }));
@@ -95,7 +105,11 @@ export default function ProductosPage() {
             precio: producto.precio,
             stock: producto.stock,
             imagen: producto.imagen,
-            descripcion: producto.descripcion || ""
+            descripcion: producto.descripcion || "",
+            idVendedor:
+                producto.idVendedor === null || producto.idVendedor === undefined
+                    ? ""
+                    : String(producto.idVendedor)
         });
         setError("");
         setModalAbierto(true);
@@ -118,7 +132,9 @@ export default function ProductosPage() {
             precio: Number(formulario.precio),
             stock: Number(formulario.stock),
             imagen: formulario.imagen.trim(),
-            descripcion: formulario.descripcion.trim()
+            descripcion: formulario.descripcion.trim(),
+            // El admin asigna el vendedor responsable del producto (opcional).
+            idVendedor: formulario.idVendedor ? Number(formulario.idVendedor) : null
         };
 
         try {
@@ -138,7 +154,7 @@ export default function ProductosPage() {
     }
 
     async function eliminar(codigo) {
-        if (!confirm(`¿Eliminar producto ${codigo}?`)) return;
+        if (!confirm(`?Eliminar producto ${codigo}?`)) return;
 
         try {
             await pedir(`/productos/${codigo}`, { method: "DELETE" });
@@ -155,11 +171,11 @@ export default function ProductosPage() {
     return (
         <>
             <div className="container">
-                <h1>Panel CRUD • Productos Gamer</h1>
+                <h1>Panel CRUD - Productos Gamer</h1>
                 <p>
                     Inventario conectado a la base de datos mediante <code>/api/v1/productos</code>. Las
-                    categorías se eligen del listado ya creado (vienen de{" "}
-                    <code>/api/v1/categorias</code>); para crear una nueva, usa el panel de Categorías.
+                    categor?as se eligen del listado ya creado (vienen de <code>/api/v1/categorias</code>);
+                    para crear una nueva, usa el panel de Categor?as.
                 </p>
 
                 {error && <p style={{ color: "#dc3545", fontWeight: "bold" }}>{error}</p>}
@@ -177,7 +193,7 @@ export default function ProductosPage() {
                         id="buscador"
                         value={filtro}
                         onChange={(e) => setFiltro(e.target.value)}
-                        placeholder="Buscar por nombre o código..."
+                        placeholder="Buscar por nombre o c?digo..."
                         style={{ width: "300px", margin: 0 }}
                     />
                     <button className="btn" onClick={abrirModal}>
@@ -188,10 +204,11 @@ export default function ProductosPage() {
                 <table>
                     <thead>
                         <tr>
-                            <th>Código</th>
+                            <th>C?digo</th>
                             <th>Imagen</th>
                             <th>Nombre</th>
-                            <th>Categoría</th>
+                            <th>Categor?a</th>
+                            <th>Vendedor asignado</th>
                             <th>Precio</th>
                             <th>Stock</th>
                             <th>Acciones</th>
@@ -214,6 +231,7 @@ export default function ProductosPage() {
                                 </td>
                                 <td>{p.nombre}</td>
                                 <td>{p.categoria ? p.categoria.nombre : ""}</td>
+                                <td>{nombreVendedor(p.idVendedor)}</td>
                                 <td>${Number(p.precio).toLocaleString("es-CL")}</td>
                                 <td>{p.stock}</td>
                                 <td>
@@ -237,7 +255,7 @@ export default function ProductosPage() {
                 <div className="modal-content">
                     <h3 id="modal-titulo">{editCodigo ? "Editar Producto" : "Nuevo Producto"}</h3>
                     <form id="form" onSubmit={guardar}>
-                        <label>Código:</label>
+                        <label>C?digo:</label>
                         <input
                             type="text"
                             id="codigo"
@@ -257,7 +275,7 @@ export default function ProductosPage() {
                             onChange={(e) => cambiarCampo("nombre", e.target.value)}
                         />
 
-                        <label>Categoría:</label>
+                        <label>Categor?a:</label>
                         <select
                             id="categoria"
                             required
@@ -265,7 +283,7 @@ export default function ProductosPage() {
                             onChange={(e) => cambiarCampo("categoria", e.target.value)}
                         >
                             <option value="" disabled>
-                                Selecciona una categoría...
+                                Selecciona una categor?a...
                             </option>
                             {opcionesCategoria.map((nombre) => (
                                 <option key={nombre} value={nombre}>
@@ -273,6 +291,23 @@ export default function ProductosPage() {
                                 </option>
                             ))}
                         </select>
+
+                        <label>Vendedor asignado:</label>
+                        <select
+                            id="idVendedor"
+                            value={formulario.idVendedor}
+                            onChange={(e) => cambiarCampo("idVendedor", e.target.value)}
+                        >
+                            <option value="">Sin asignar</option>
+                            {vendedores.map((v) => (
+                                <option key={v.id} value={String(v.id)}>
+                                    {v.nombre ? `${v.nombre} (${v.correo})` : v.correo}
+                                </option>
+                            ))}
+                        </select>
+                        <small style={{ display: "block", marginBottom: "10px", color: "#666" }}>
+                            El vendedor asignado podr? ver en su panel las compras de clientes de este producto.
+                        </small>
 
                         <label>Precio ($):</label>
                         <input
@@ -303,7 +338,7 @@ export default function ProductosPage() {
                             onChange={(e) => cambiarCampo("imagen", e.target.value)}
                         />
 
-                        <label>Descripción:</label>
+                        <label>Descripci?n:</label>
                         <textarea
                             id="descripcion"
                             rows="3"

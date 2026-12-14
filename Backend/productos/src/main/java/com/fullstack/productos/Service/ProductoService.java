@@ -10,8 +10,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.fullstack.productos.Repository.CategoriaRepository;
 import com.fullstack.productos.Repository.ProductoRepository;
+import com.fullstack.productos.Repository.UsuarioRepository;
 import com.fullstack.productos.model.Categoria;
 import com.fullstack.productos.model.Producto;
+import com.fullstack.productos.model.Usuario;
 
 @Service
 public class ProductoService {
@@ -21,6 +23,9 @@ public class ProductoService {
 
     @Autowired
     private CategoriaRepository categoriaRepository;
+
+    @Autowired
+    private UsuarioRepository usuarioRepository;
 
     // Lista completa de la tienda (con la categoría de cada producto)
     public List<Producto> listarProductos() {
@@ -46,8 +51,10 @@ public class ProductoService {
                 producto.setEstado(producto.getEstado().trim().toUpperCase());
             }
 
-            // La FK de categoria debe apuntar a una categoría que ya existe
+            // La FK de categoria debe apuntar a una categor?a que ya existe
             producto.setCategoria(resolverCategoria(producto.getCategoria()));
+            // Valida vendedor asignado (opcional): debe existir y ser VENDEDOR
+            producto.setIdVendedor(resolverVendedorId(producto.getIdVendedor()));
 
             return Optional.of(productoRepository.save(producto));
 
@@ -102,6 +109,9 @@ public class ProductoService {
                     productoEnBD.setEstado(datosNuevos.getEstado());
                 }
 
+                // Permite asignar/cambiar/quitar el vendedor responsable del producto.
+                productoEnBD.setIdVendedor(resolverVendedorId(datosNuevos.getIdVendedor()));
+
                 return productoRepository.save(productoEnBD);
             } else {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe un producto con el código " + codigo);
@@ -142,5 +152,20 @@ public class ProductoService {
         return categoriaRepository.findByNombreIgnoreCase(categoria.getNombre().trim())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "La categoría '" + categoria.getNombre() + "' no existe. Créala primero en el panel de categorías."));
+    }
+
+    // Valida el vendedor asignado (opcional). Debe existir y tener rol VENDEDOR.
+    private Integer resolverVendedorId(Integer idVendedor) {
+        if (idVendedor == null) {
+            return null;
+        }
+        Usuario usuario = usuarioRepository.findById(Long.valueOf(idVendedor))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "El vendedor asignado no existe."));
+        if (!"VENDEDOR".equalsIgnoreCase(usuario.getRol())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El usuario seleccionado no tiene rol VENDEDOR.");
+        }
+        return idVendedor;
     }
 }
