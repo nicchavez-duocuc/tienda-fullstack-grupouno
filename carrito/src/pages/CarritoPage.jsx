@@ -46,8 +46,8 @@ export default function CarritoPage() {
     function procederPago() {
         if (items.length === 0) {
             abrirModal({
-                mensaje: "No tienes productos en tu carrito. ¡Agrega algunos antes de comprar!",
-                icono: "🛒",
+                mensaje: "No tienes productos en tu carrito. Agrega algunos antes de comprar.",
+                icono: "??",
                 textoBoton: "Entendido",
                 colorFondo: "#1E90FF",
                 colorTexto: "white",
@@ -58,29 +58,29 @@ export default function CarritoPage() {
         }
 
         abrirModal({
-            mensaje: "¿Confirmas que deseas proceder con el pago de tus productos?",
-            icono: "💳",
-            textoBoton: "Comprar",
+            mensaje: "?Confirmas que deseas finalizar la compra de tus productos?",
+            icono: "??",
+            textoBoton: "Confirmar compra",
             colorFondo: "#39FF14",
             colorTexto: "black",
             esAlerta: false,
             accion: async () => {
                 try {
-                    await finalizarCompra();
+                    const pedido = await finalizarCompra();
+                    const totalConfirmado = Number(pedido?.total ?? total).toLocaleString("es-CL");
+                    const idPedido = pedido?.id ? ` #${pedido.id}` : "";
+                    abrirModal({
+                        mensaje: `Pedido confirmado${idPedido}. Total registrado: $${totalConfirmado} CLP. Gracias por elegir LEVEL-UP GAMER.`,
+                        icono: "?",
+                        textoBoton: "Genial",
+                        colorFondo: "#39FF14",
+                        colorTexto: "black",
+                        esAlerta: true,
+                        accion: null
+                    });
                 } catch (error) {
-                    // El modal de error ya maneja el catch dentro del hook
                     alert(error.mensaje || "No se pudo procesar la compra.");
-                    return;
                 }
-                abrirModal({
-                    mensaje: "¡Pago procesado con éxito! Gracias por elegir LEVEL-UP GAMER.",
-                    icono: "✅",
-                    textoBoton: "Genial",
-                    colorFondo: "#39FF14",
-                    colorTexto: "black",
-                    esAlerta: true,
-                    accion: null
-                });
             }
         });
     }

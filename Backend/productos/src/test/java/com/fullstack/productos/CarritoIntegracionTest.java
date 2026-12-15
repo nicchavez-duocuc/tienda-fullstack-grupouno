@@ -182,4 +182,25 @@ class CarritoIntegracionTest extends BaseIntegracionTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void descuentoDuocSeAplicaEnTotalDelBackend() throws Exception {
+        // Feedback 2.1: el total guardado debe aplicar el 20% para @duocuc.cl.
+        crearUsuario("duoc@duocuc.cl", "COMPRADOR", "Clave123.");
+        String tokenDuoc = token("duoc@duocuc.cl", "Clave123.");
+
+        mockMvc.perform(post("/api/v1/carrito/items")
+                        .header("Authorization", "Bearer " + tokenDuoc)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigo\":\"P001\",\"cantidad\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.detalles[0].precioUnitario").value(10000))
+                .andExpect(jsonPath("$.total").value(16000));
+
+        mockMvc.perform(post("/api/v1/carrito/finalizar")
+                        .header("Authorization", "Bearer " + tokenDuoc))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PAGADO"))
+                .andExpect(jsonPath("$.total").value(16000));
+    }
 }

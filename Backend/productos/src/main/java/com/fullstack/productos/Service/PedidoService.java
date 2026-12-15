@@ -177,6 +177,9 @@ public class PedidoService {
             productoRepository.save(producto);
         }
 
+        // Recalcula total con la regla de descuento antes de confirmar,
+        // para que el monto guardado sea el definitivo (feedback 2.1).
+        carrito = recalcularYGuardar(carrito);
         carrito.setEstado(Pedido.PAGADO);
         return pedidoRepository.save(carrito);
     }
@@ -226,9 +229,24 @@ public class PedidoService {
                         "El producto " + codigo + " no está en tu carrito"));
     }
 
+    // Regla ?nica de descuento (feedback 2.1): usuarios con correo @duocuc.cl
+    // obtienen 20% de descuento. Se aplica en el backend para que el total
+    // guardado en BD coincida con el mostrado en el frontend.
+    private boolean esCorreoDuoc(String correo) {
+        return correo != null && correo.trim().toLowerCase().endsWith("@duocuc.cl");
+    }
+
+    private long precioEfectivo(long precioBase, Usuario usuario) {
+        if (usuario != null && esCorreoDuoc(usuario.getCorreo())) {
+            return Math.round(precioBase * 0.8);
+        }
+        return precioBase;
+    }
+
     private Pedido recalcularYGuardar(Pedido carrito) {
+        Usuario usuario = carrito.getUsuario();
         long total = Optional.ofNullable(carrito.getDetalles()).orElse(List.of()).stream()
-                .mapToLong(d -> d.getPrecioUnitario() * d.getCantidad())
+                .mapToLong(d -> precioEfectivo(d.getPrecioUnitario(), usuario) * d.getCantidad())
                 .sum();
         carrito.setTotal(total);
         return pedidoRepository.save(carrito);

@@ -4,7 +4,7 @@
 // Si el backend responde 401 (sin sesión) o 403 (sin permiso), el error que
 // devuelve peticion() lleva el código y el mensaje claro para mostrarlo.
 
-const BASE_URL = "http://localhost:8080/api/v1";
+export const BASE_URL = "http://localhost:8080/api/v1";
 
 const CLAVE_TOKEN = "jwtActivo";
 

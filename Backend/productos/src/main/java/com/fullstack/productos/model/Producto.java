@@ -9,14 +9,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 // Entidad de la tabla "producto". El código (P001, P002...) sigue siendo la
 // clave primaria, igual que ahora. La categoría es una FK a categoria.id
+// Ojo: no agregar @AllArgsConstructor. Jackson usaría ese constructor para
+// deserializar el JSON y los campos ausentes (por ejemplo "estado") quedarían
+// en null, sobrescribiendo el valor por defecto de abajo y rompiendo el INSERT.
 @Data
-@AllArgsConstructor
 @NoArgsConstructor
 @Entity
 @Table(name = "producto")

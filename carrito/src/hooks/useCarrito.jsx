@@ -24,6 +24,7 @@ export function detalleAItem(detalle) {
 
 export function useCarrito() {
     const [carrito, setCarrito] = useState([]);
+    const [totalServidor, setTotalServidor] = useState(0);
 
     const esDuoc = esUsuarioDuoc();
 
@@ -34,6 +35,7 @@ export function useCarrito() {
             try {
                 const pedido = await peticion("/carrito");
                 setCarrito((pedido.detalles || []).map(detalleAItem));
+                setTotalServidor(Number(pedido.total || 0));
             } catch (error) {
                 console.error("No se pudo cargar el carrito:", error.mensaje || error);
             }
@@ -48,19 +50,24 @@ export function useCarrito() {
         return { ...producto, precioBase, precioFinal, subtotal: precioFinal * producto.cantidad };
     });
 
-    const total = items.reduce((acumulado, item) => acumulado + item.subtotal, 0);
+    // El total de referencia viene del backend (regla ?nica de descuento).
+    // Si por alg?n motivo no viene, se usa el c?lculo local como respaldo.
+    const totalLocal = items.reduce((acumulado, item) => acumulado + item.subtotal, 0);
+    const total = totalServidor > 0 || carrito.length === 0 ? totalServidor : totalLocal;
 
-    // Vuelve a leer el carrito del backend después de cada cambio
+    // Vuelve a leer el carrito del backend despu?s de cada cambio
     async function refrescar() {
         const pedido = await peticion("/carrito");
         setCarrito((pedido.detalles || []).map(detalleAItem));
+        setTotalServidor(Number(pedido.total || 0));
     }
 
-    // Ejecuta la acción del backend y sincroniza el estado
+    // Ejecuta la acci?n del backend y sincroniza el estado
     async function actualizar(conPeticion) {
         try {
             const pedido = await conPeticion();
             setCarrito((pedido.detalles || []).map(detalleAItem));
+            setTotalServidor(Number(pedido.total || 0));
         } catch (error) {
             window.alert(error.mensaje || "No se pudo actualizar el carrito.");
         }
@@ -104,8 +111,10 @@ export function useCarrito() {
     // usan para actualizar el estado (antes eso dejaba el carrito lleno con lo
     // comprado). Tras pagar, el carrito simplemente queda vacío.
     async function finalizarCompra() {
-        await peticion("/carrito/finalizar", { metodo: "POST" });
+        const pedido = await peticion("/carrito/finalizar", { metodo: "POST" });
         setCarrito([]);
+        setTotalServidor(0);
+        return pedido;
     }
 
     return {

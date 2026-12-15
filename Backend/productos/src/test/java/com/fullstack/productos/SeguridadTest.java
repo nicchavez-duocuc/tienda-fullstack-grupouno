@@ -70,7 +70,8 @@ class SeguridadTest extends BaseIntegracionTest {
     }
 
     @Test
-    void vendedorPuedeCrearProductoPeroCompradorNo() throws Exception {
+    void soloAdminPuedeCrearProductos() throws Exception {
+        // Feedback 2.2: VENDEDOR solo consulta; no puede crear/modificar productos.
         crearCategoria("Teclados");
         String producto = """
                 {"codigo":"P900","nombre":"Teclado","precio":10000,"stock":3,
@@ -82,13 +83,19 @@ class SeguridadTest extends BaseIntegracionTest {
                         .header("Authorization", "Bearer " + tokenVendedor)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(producto))
-                .andExpect(status().isCreated());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/v1/productos")
                         .header("Authorization", "Bearer " + tokenComprador)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(producto.replace("P900", "P901")))
+                        .content(producto))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/productos")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(producto))
+                .andExpect(status().isCreated());
     }
 
     @Test

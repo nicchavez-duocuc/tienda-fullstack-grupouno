@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fullstack.productos.Service.ProductoService;
@@ -22,7 +21,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-@Tag(name = "Productos", description = "Catálogo de productos: lectura pública, gestión ADMIN y VENDEDOR")
+@Tag(name = "Productos", description = "Cat?logo de productos: lectura p?blica, gesti?n solo ADMIN")
 @SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/v1/productos")
@@ -34,19 +33,13 @@ public class ProductoController {
         this.productoService = productoService;
     }
 
-    @Operation(summary = "Listar todos los productos (público)")
+    @Operation(summary = "Listar todos los productos (p?blico)")
     @GetMapping
     public List<Producto> listar() {
         return productoService.listarProductos();
     }
 
-    @Operation(summary = "Listar productos publicados por un vendedor")
-    @GetMapping("/vendedor/{idVendedor}")
-    public List<Producto> listarPorVendedor(@PathVariable Integer idVendedor) {
-        return productoService.listarPorVendedor(idVendedor);
-    }
-
-    @Operation(summary = "Buscar producto por código (público)")
+    @Operation(summary = "Buscar producto por c?digo (p?blico)")
     @GetMapping("/{codigo}")
     public ResponseEntity<Producto> buscar(@PathVariable String codigo) {
         return productoService.buscarPorCodigo(codigo)
@@ -54,31 +47,22 @@ public class ProductoController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    @Operation(summary = "Crear producto (ADMIN o VENDEDOR)", description = "400 si el código ya existe o la categoría no existe")
+    @Operation(summary = "Crear producto (solo ADMIN)", description = "400 si el c?digo ya existe o la categor?a no existe")
     @PostMapping
     public ResponseEntity<Producto> crear(@Valid @RequestBody Producto producto) {
         return productoService.guardarProducto(producto)
                 .map(p -> ResponseEntity.status(HttpStatus.CREATED).body(p))
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
-                        HttpStatus.CONFLICT, "El código " + producto.getCodigo() + " ya existe."));
+                        HttpStatus.CONFLICT, "El c?digo " + producto.getCodigo() + " ya existe."));
     }
 
-    @Operation(summary = "Actualizar producto por código (ADMIN o VENDEDOR)")
+    @Operation(summary = "Actualizar producto por c?digo (solo ADMIN)")
     @PutMapping("/{codigo}")
     public Producto actualizar(@PathVariable String codigo, @Valid @RequestBody Producto datos) {
         return productoService.actualizarProducto(codigo, datos);
     }
 
-    @Operation(summary = "Cambiar estado de un producto (VENDEDOR)")
-    @PutMapping("/{codigo}/estado")
-    public Producto cambiarEstado(
-            @PathVariable String codigo,
-            @RequestParam Integer idVendedor,
-            @RequestParam String estado) {
-        return productoService.cambiarEstadoProducto(codigo, idVendedor, estado);
-    }
-
-    @Operation(summary = "Eliminar producto por código (ADMIN)", description = "Devuelve 409 si el producto está en pedidos o reseñas")
+    @Operation(summary = "Eliminar producto por c?digo (solo ADMIN)", description = "Devuelve 409 si el producto est? en pedidos o rese?as")
     @DeleteMapping("/{codigo}")
     public ResponseEntity<Void> eliminar(@PathVariable String codigo) {
         productoService.eliminarProductoPorCodigo(codigo);

@@ -10,8 +10,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.fullstack.productos.Repository.CategoriaRepository;
 import com.fullstack.productos.Repository.ProductoRepository;
+import com.fullstack.productos.Repository.UsuarioRepository;
 import com.fullstack.productos.model.Categoria;
 import com.fullstack.productos.model.Producto;
+import com.fullstack.productos.model.Usuario;
 
 @Service
 public class ProductoService {
@@ -22,28 +24,14 @@ public class ProductoService {
     @Autowired
     private CategoriaRepository categoriaRepository;
 
+    @Autowired
+    private UsuarioRepository usuarioRepository;
+
     // Lista completa de la tienda (con la categoría de cada producto)
     public List<Producto> listarProductos() {
         return productoRepository.listarConCategoria();
     }
 
-    // Lista los productos publicados por un vendedor específico
-    public List<Producto> listarPorVendedor(Integer idVendedor) {
-        return productoRepository.findByIdVendedorConCategoria(idVendedor);
-    }
-
-    // Cambia el estado de un producto verificando que pertenezca al vendedor
-    public Producto cambiarEstadoProducto(String codigo, Integer idVendedor, String nuevoEstado) {
-        Producto producto = productoRepository.findByCodigo(codigo)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado"));
-
-        if (producto.getIdVendedor() == null || !producto.getIdVendedor().equals(idVendedor)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso para modificar este producto");
-        }
-
-        producto.setEstado(nuevoEstado);
-        return productoRepository.save(producto);
-    }
 
     // Guardar (ADMIN o VENDEDOR). La categoría llega con su nombre (o id) desde el panel
     public Optional<Producto> guardarProducto(Producto producto) {
@@ -54,8 +42,19 @@ public class ProductoService {
                 return Optional.empty(); // código repetido
             }
 
-            // La FK de categoria debe apuntar a una categoría que ya existe
+            // Estado por defecto: la columna es NOT NULL. Si el cliente no lo
+            // envía (o lo envía vacío), lo completamos acá para que el INSERT
+            // nunca falle con "Column 'estado' cannot be null".
+            if (producto.getEstado() == null || producto.getEstado().isBlank()) {
+                producto.setEstado("DISPONIBLE");
+            } else {
+                producto.setEstado(producto.getEstado().trim().toUpperCase());
+            }
+
+            // La FK de categoria debe apuntar a una categor?a que ya existe
             producto.setCategoria(resolverCategoria(producto.getCategoria()));
+            // Valida vendedor asignado (opcional): debe existir y ser VENDEDOR
+            producto.setIdVendedor(resolverVendedorId(producto.getIdVendedor()));
 
             return Optional.of(productoRepository.save(producto));
 
@@ -63,7 +62,8 @@ public class ProductoService {
             throw e;
         } catch (Exception e) {
             System.err.println("Error inesperado al guardar el producto: " + e.getMessage());
-            throw new RuntimeException("Error inesperado en el servidor");
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "No se pudo guardar el producto. Revisa los datos e inténtalo de nuevo.");
         }
     }
 
@@ -109,6 +109,9 @@ public class ProductoService {
                     productoEnBD.setEstado(datosNuevos.getEstado());
                 }
 
+                // Permite asignar/cambiar/quitar el vendedor responsable del producto.
+                productoEnBD.setIdVendedor(resolverVendedorId(datosNuevos.getIdVendedor()));
+
                 return productoRepository.save(productoEnBD);
             } else {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe un producto con el código " + codigo);
@@ -149,5 +152,20 @@ public class ProductoService {
         return categoriaRepository.findByNombreIgnoreCase(categoria.getNombre().trim())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "La categoría '" + categoria.getNombre() + "' no existe. Créala primero en el panel de categorías."));
+    }
+
+    // Valida el vendedor asignado (opcional). Debe existir y tener rol VENDEDOR.
+    private Integer resolverVendedorId(Integer idVendedor) {
+        if (idVendedor == null) {
+            return null;
+        }
+        Usuario usuario = usuarioRepository.findById(Long.valueOf(idVendedor))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "El vendedor asignado no existe."));
+        if (!"VENDEDOR".equalsIgnoreCase(usuario.getRol())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El usuario seleccionado no tiene rol VENDEDOR.");
+        }
+        return idVendedor;
     }
 }
